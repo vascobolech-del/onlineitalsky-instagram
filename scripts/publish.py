@@ -191,7 +191,17 @@ def publish(ig, p):
         time.sleep(5)
     else:
         fail("Instagram nezpracoval obrázek do 150 s.")
-    media_id = api("POST", f"{ig}/media_publish", {"creation_id": container})["id"]
+    # Instagram občas hlásí FINISHED o chvilku dřív, než jde příspěvek opravdu zveřejnit
+    # ("Media ID is not available" / "Multimédium není připravené") – proto pár pokusů.
+    media_id = None
+    for pokus in range(1, 7):
+        time.sleep(15 if pokus > 1 else 3)
+        media_id = api("POST", f"{ig}/media_publish", {"creation_id": container}, fatal=False).get("id")
+        if media_id:
+            break
+        log(f"Instagram ještě není připravený, zkusím to znovu (pokus {pokus}/6).")
+    if not media_id:
+        fail("Instagram ani po 6 pokusech nedovolil příspěvek zveřejnit – zkusí se to při dalším spuštění.")
     permalink = api("GET", media_id, {"fields": "permalink"}).get("permalink")
     return {"media_id": media_id, "permalink": permalink}
 
